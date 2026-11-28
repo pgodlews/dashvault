@@ -258,29 +258,77 @@ xychart-beta
 
 ---
 
-## 6. 3-Board Platform Power, Thermal & Throughput Comparison
+## 6. Orange Pi Zero 3W (Allwinner A733) Benchmark Results
 
-| Metric / Capability | Radxa Zero 3 (Rockchip RK3566) | Raspberry Pi Zero 2 W (BCM2710A1) | Raspberry Pi Zero W OG (BCM2835) |
-| :--- | :--- | :--- | :--- |
-| **CPU Cores & Architecture** | 4× Cortex-A55 (`aarch64`) | 4× Cortex-A53 (`armv7l` / `aarch64`) | 1× ARM1176JZF-S (`armv6l`) |
-| **Available `cpufreq` Steps** | 7 steps: `408`–`1800 MHz` | 5 steps: `600`, `700`, `800`, `900`, `1000 MHz` | 4 steps: `700`, `800`, `900`, `1000 MHz` |
-| **Bus / Memory Clock Scaling** | Independent `devfreq` (`dmc` `324–1056 MHz`, GPU `200–600 MHz`) | Coupled VideoCore `core` clock (`250–400 MHz`) | Coupled VideoCore `core` clock (`250–400 MHz`) |
-| **Thermal Sensors & Cutoffs** | `soc-thermal` + `gpu-thermal` (`75 °C` + `85 °C` passive / `115 °C` crit) | `cpu-thermal` (`80 °C` soft / `85 °C` hard / `110 °C` crit) | `cpu-thermal` (`80 °C` soft / `85 °C` hard / `110 °C` crit) |
-| **Idle Power (`conservative`)** | **`2.01 W`** (`406 mA`) | **`0.77 W`** (`154 mA`) | **`0.73 W`** (`145 mA`) |
-| **160 MiB Disk Write Power (`conservative`)** | **`2.34 W` avg / `2.81 W` peak** (`475 / 570 mA`) | **`1.07 W` avg / `1.71 W` peak** (`214 / 345 mA`) | **`0.93 W` avg / `1.19 W` peak** (`187 / 239 mA`) |
-| **160 MiB Disk Write Throughput (`conservative`)** | **`20.70 MB/s`** *(up to `22.80 MB/s`)* | **`17.70 MB/s`** *(up to `17.80 MB/s`)* | **`11.63 MB/s`** *(up to `12.03 MB/s`)* |
-| **Outbound Wi-Fi Power (`conservative`)** | **`3.10 W` avg / `4.04 W` peak** (`631 / 824 mA`) | **`1.60 W` avg / `2.26 W` peak** (`321 / 458 mA`) | **`1.27 W` avg / `1.77 W` peak** (`255 / 357 mA`) |
-| **Outbound Wi-Fi Throughput (`conservative`)** | **`32.18 MB/s`** *(5 GHz Wi-Fi 6)* | **`5.25 MB/s`** *(2.4 GHz 802.11n)* | **`4.99 MB/s`** *(2.4 GHz 802.11n)* |
-| **USB 2.0 (`500 mA / 2.50 W`) Compliance** | Requires `powersave` (`408 MHz`) for disk writes (`2.48 W` peak) | **Passes in all modes** for disk writes (`≤2.19 W` peak) & default Wi-Fi | **Passes in all modes with >25% margin** (`≤1.87 W` absolute max peak) |
-| **2021 Model 3 Glovebox USB 3.0 (`900 mA / 4.50 W`)** | **Passes** in default `conservative` (`2.81 W` write / `4.04 W` Wi-Fi peak) | **Passes in all modes with >43% margin** (`≤2.55 W` absolute max peak) | **Passes in all modes with >58% margin** (`≤1.87 W` absolute max peak) |
-| **Operating SoC Temperature** | `58.3 °C – 69.4 °C` | `37.6 °C – 40.8 °C` | `36.9 °C – 41.2 °C` |
+- **SoC:** Allwinner A733. Two clusters: 6× Cortex-A55 at `416–1794 MHz` (`policy0`) and 2× Cortex-A76 at `416–2002 MHz` (`policy6`). 3 TOPS NPU (`devfreq` `492–1008 MHz`). No DRAM `devfreq`: the LPDDR5 clock can't be changed from Linux.
+- **Wi-Fi:** AIC8800 (Wi-Fi 6, 5 GHz) on SDIO, stick antenna. The board sat about 1 m from a mesh node (-28 dBm), so Wi-Fi speeds are close to this chip's best. The Radxa results above were from a weaker link.
+- **Software:** the vendor's Debian 12 server image (kernel `6.6.98-sun60iw2`), **not** a Dashvault install. The SD card is a different 128 GB card from the other boards', so write speeds measure the card more than the board.
+- **Method:** `tools/power-benchmark.py`'s mode matrix assumes a single CPU cluster, so a board-specific port was used. For each mode it runs 10 s of settling, 20 s idle, 3 × 160 MiB `dd if=/dev/zero bs=4M oflag=dsync conv=fsync` (as in `run/benchmark.sh`), and 3 × 100 MiB TCP sends to a wired discard server. The FNB58 was logged at 10 Hz with `--record-only` and cut by the board's phase timestamps: 8,750 samples over 14.6 minutes across 13 modes. A mode is "8c" when all 8 cores are online. Clocks are little / big cluster, as seen during the mode.
+
+### 6.1 Plotted Diagram
+
+![Orange Pi Zero 3W power consumption by mode](images/opi_zero3w_power_by_mode.png)
+
+### 6.2 Summary Table (3-Run Averages per Mode)
+
+| # | Power Profile (`mode_id`) | Cores | CPU Clock A55 / A76 (Load) | Wi-Fi PS | Idle Avg (`W` / `mA`) | Disk Write Avg (`W` / `mA`) | Disk Write Peak (`W` / `mA`) | Write Speed (`MB/s`) | Wi-Fi Send Avg (`W` / `mA`) | Wi-Fi Send Peak (`W` / `mA`) | Wi-Fi Speed (`MB/s`) | SoC Temp (`°C`) |
+| :- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | **`default_ondemand_8c`** *(image default)*<br>*(ondemand, 6×A55 + 2×A76)* | 8 | 416–1794 / 416–2002 MHz | `off` | 2.11 W<br>`416 mA` | 2.39 W<br>`472 mA` | 2.64 W<br>`523 mA` | 39.51<br>*(39.3–40.0)* | 2.84 W<br>`564 mA` | 5.27 W<br>`1061 mA` | 38.16 | 47.5–49.5 |
+| 2 | **`schedutil_8c`**<br>*(schedutil, 8c)* | 8 | 1196–1794 / 780–2002 MHz | `off` | 2.12 W<br>`418 mA` | 2.32 W<br>`458 mA` | 3.26 W<br>`649 mA` | 37.89<br>*(36.7–40.1)* | 2.91 W<br>`577 mA` | 3.78 W<br>`754 mA` | 36.29 | 48.0–49.7 |
+| 3 | **`conservative_8c`** *(Dashvault default)*<br>*(conservative, 8c)* | 8 | 416–780 / 416–780 MHz | `off` | 2.12 W<br>`418 mA` | 2.28 W<br>`452 mA` | 2.47 W<br>`489 mA` | 33.18<br>*(32.9–33.5)* | 2.73 W<br>`541 mA` | 3.77 W<br>`749 mA` | 36.13 | 48.1–49.0 |
+| 4 | **`performance_8c`** *(Max Power)*<br>*(performance, 8c)* | 8 | 1794 / 2002 MHz | `off` | 2.22 W<br>`438 mA` | 2.45 W<br>`485 mA` | 3.24 W<br>`645 mA` | 41.88<br>*(41.7–42.1)* | 2.98 W<br>`591 mA` | 4.38 W<br>`869 mA` | 38.03 | 48.4–49.6 |
+| 5 | **`powersave_8c`**<br>*(powersave, 8c)* | 8 | 416 / 416 MHz | `off` | 2.12 W<br>`418 mA` | 2.28 W<br>`451 mA` | 2.58 W<br>`511 mA` | 32.96<br>*(32.5–33.3)* | 2.74 W<br>`544 mA` | 3.47 W<br>`688 mA` | 35.43 | 48.7–49.2 |
+| 6 | **`conservative_8c_cap1014`**<br>*(conservative, both clusters capped at 1014 MHz)* | 8 | 416–780 / 416–780 MHz | `off` | 2.12 W<br>`418 mA` | 2.30 W<br>`455 mA` | 2.49 W<br>`493 mA` | 33.69<br>*(33.4–34.3)* | 2.70 W<br>`535 mA` | 3.83 W<br>`764 mA` | 34.65 | 48.6–49.2 |
+| 7 | **`conservative_a55x6`**<br>*(conservative, A76 cluster offline)* | 6 | 416–1404 / off MHz | `off` | 2.12 W<br>`419 mA` | 2.30 W<br>`454 mA` | 2.49 W<br>`493 mA` | 32.50<br>*(32.4–32.7)* | 2.70 W<br>`534 mA` | 3.74 W<br>`741 mA` | 35.42 | 48.8–49.3 |
+| 8 | **`conservative_a55x2`**<br>*(conservative, 2×A55 only)* | 2 | 416–1508 / off MHz | `off` | 2.12 W<br>`419 mA` | 2.28 W<br>`451 mA` | 2.50 W<br>`494 mA` | 32.48<br>*(32.3–32.6)* | 2.71 W<br>`538 mA` | 3.51 W<br>`693 mA` | 36.49 | 48.9–49.4 |
+| 9 | **`conservative_a55x1`**<br>*(conservative, 1×A55 only)* | 1 | 416–1794 / off MHz | `off` | 2.12 W<br>`419 mA` | 2.28 W<br>`450 mA` | 2.49 W<br>`493 mA` | 32.44<br>*(32.3–32.5)* | 2.67 W<br>`528 mA` | 3.45 W<br>`685 mA` | 36.92 | 48.7–49.2 |
+| 10 | **`powersave_a55x2`**<br>*(powersave, 2×A55 only)* | 2 | 416 / off MHz | `off` | 2.12 W<br>`418 mA` | 2.28 W<br>`451 mA` | 2.50 W<br>`494 mA` | 32.45<br>*(32.3–32.6)* | 2.64 W<br>`524 mA` | 3.45 W<br>`687 mA` | 34.82 | 48.9–49.3 |
+| 11 | **`conservative_8c_wifips`**<br>*(conservative, 8c, Wi-Fi PS on)* | 8 | 416–780 / 416–1014 MHz | `on` | 2.12 W<br>`419 mA` | 2.30 W<br>`454 mA` | 2.53 W<br>`500 mA` | 33.41<br>*(32.6–34.8)* | 2.69 W<br>`533 mA` | 3.84 W<br>`757 mA` | 36.03 | 48.8–49.8 |
+| 12 | **`conservative_8c_npuidle`**<br>*(conservative, 8c, NPU `simple_ondemand`)* | 8 | 416–780 / 416–780 MHz | `off` | 2.12 W<br>`419 mA` | 2.30 W<br>`454 mA` | 2.52 W<br>`497 mA` | 33.65<br>*(32.8–34.8)* | 2.67 W<br>`528 mA` | 3.74 W<br>`745 mA` | 33.85 | 48.9–49.4 |
+| 13 | **`lowest_a55x1`** *(Min Power)*<br>*(powersave, 1×A55, Wi-Fi PS on, LED off, NPU `simple_ondemand`)* | 1 | 416 / off MHz | `on` | 2.12 W<br>`419 mA` | 2.26 W<br>`447 mA` | 2.50 W<br>`494 mA` | 32.14<br>*(32.0–32.3)* | 2.55 W<br>`506 mA` | 3.42 W<br>`680 mA` | 29.36 | 48.9–49.5 |
+
+### 6.3 Key Takeaways (Orange Pi Zero 3W)
+
+1. **Idle power is fixed at `2.11–2.22 W` whatever the CPU does.**
+   - Governor, clock caps, taking the whole A76 cluster offline, running on a single A55, Wi-Fi power save, the LED and the NPU clock all leave idle within `0.1 W`.
+   - The idle floor is outside the CPU: LPDDR5, the Wi-Fi radio, the PMIC rails. Like the Radxa, about `2 W` idle is the price of this board.
+2. **`conservative` (the Dashvault default) fits inside USB 3.0 (`900 mA / 4.50 W`):**
+   - Disk writes average `2.28 W` and peak at `2.47 W` (`489 mA`), at `33 MB/s`.
+   - Wi-Fi sends average `2.73 W` and peak at `3.77 W` (`749 mA`), at `36 MB/s`.
+3. **Don't run Dashvault on the image's default `ondemand` governor.** Its Wi-Fi peaks reached `5.27 W` (`1061 mA`), over the USB 3.0 budget. Every other governor stayed at or below `4.38 W`.
+4. **USB 2.0 (`500 mA / 2.50 W`) is out of reach while archiving, but recording fits.**
+   - Disk-write peaks are `2.47–2.53 W` in every `conservative` / `powersave` mode, right at the limit.
+   - Wi-Fi peaks are never below `3.42 W`, even in `lowest_a55x1` (`powersave`, 1 core, Wi-Fi PS on, LED off), which still moves `29 MB/s`.
+5. **Saving CPU power barely matters for Dashvault's work.**
+   - Going from `conservative` on 8 cores to the lowest mode saves `0.02 W` on writes and `0.18 W` on Wi-Fi, and costs `20%` of Wi-Fi speed.
+   - On Dashvault's work the A733 at low clocks already costs about the same as the Radxa's A55s at `408 MHz`.
+6. **Boot is the risky moment.** The boot trace peaked at `5.39 W` (`1.08 A`) for under a second, about 25–35 s after power-on. That's over the `900 mA` USB 3.0 budget; the Radxa boot wasn't measured. Full boot trace: the Orange Pi notes repository (private).
 
 ---
 
-## 7. Applying the Results: Web UI Power Profiles & Thermal Soft-Throttling
+## 7. 4-Board Platform Power, Thermal & Throughput Comparison
+
+| Metric / Capability | Radxa Zero 3 (Rockchip RK3566) | Orange Pi Zero 3W (Allwinner A733) | Raspberry Pi Zero 2 W (BCM2710A1) | Raspberry Pi Zero W OG (BCM2835) |
+| :--- | :--- | :--- | :--- | :--- |
+| **CPU Cores & Architecture** | 4× Cortex-A55 (`aarch64`) | 6× Cortex-A55 + 2× Cortex-A76 (`aarch64`), 3 TOPS NPU | 4× Cortex-A53 (`armv7l` / `aarch64`) | 1× ARM1176JZF-S (`armv6l`) |
+| **Available `cpufreq` Steps** | 7 steps: `408`–`1800 MHz` | A55: 9 steps `416`–`1794 MHz`; A76: 12 steps `416`–`2002 MHz` | 5 steps: `600`, `700`, `800`, `900`, `1000 MHz` | 4 steps: `700`, `800`, `900`, `1000 MHz` |
+| **Bus / Memory Clock Scaling** | Independent `devfreq` (`dmc` `324–1056 MHz`, GPU `200–600 MHz`) | None from Linux (no DRAM `devfreq`); NPU `devfreq` `492–1008 MHz` | Coupled VideoCore `core` clock (`250–400 MHz`) | Coupled VideoCore `core` clock (`250–400 MHz`) |
+| **Thermal Sensors & Cutoffs** | `soc-thermal` + `gpu-thermal` (`75 °C` + `85 °C` passive / `115 °C` crit) | 8 zones (`cpub`, `cpul`, `gpu`, `npu`, `ddr`, …): `55 °C` fan trip / `90 °C` passive / `110 °C` crit | `cpu-thermal` (`80 °C` soft / `85 °C` hard / `110 °C` crit) | `cpu-thermal` (`80 °C` soft / `85 °C` hard / `110 °C` crit) |
+| **Idle Power (`conservative`)** | **`2.01 W`** (`406 mA`) | **`2.12 W`** (`418 mA`) | **`0.77 W`** (`154 mA`) | **`0.73 W`** (`145 mA`) |
+| **160 MiB Disk Write Power (`conservative`)** | **`2.34 W` avg / `2.81 W` peak** (`475 / 570 mA`) | **`2.28 W` avg / `2.47 W` peak** (`452 / 489 mA`) | **`1.07 W` avg / `1.71 W` peak** (`214 / 345 mA`) | **`0.93 W` avg / `1.19 W` peak** (`187 / 239 mA`) |
+| **160 MiB Disk Write Throughput (`conservative`)** | **`20.70 MB/s`** *(up to `22.80 MB/s`)* | **`33.18 MB/s`** *(up to `41.9 MB/s` on `performance`; different SD card)* | **`17.70 MB/s`** *(up to `17.80 MB/s`)* | **`11.63 MB/s`** *(up to `12.03 MB/s`)* |
+| **Outbound Wi-Fi Power (`conservative`)** | **`3.10 W` avg / `4.04 W` peak** (`631 / 824 mA`) | **`2.73 W` avg / `3.77 W` peak** (`541 / 749 mA`) | **`1.60 W` avg / `2.26 W` peak** (`321 / 458 mA`) | **`1.27 W` avg / `1.77 W` peak** (`255 / 357 mA`) |
+| **Outbound Wi-Fi Throughput (`conservative`)** | **`32.18 MB/s`** *(5 GHz Wi-Fi 6)* | **`36.13 MB/s`** *(5 GHz Wi-Fi 6, -28 dBm)* | **`5.25 MB/s`** *(2.4 GHz 802.11n)* | **`4.99 MB/s`** *(2.4 GHz 802.11n)* |
+| **USB 2.0 (`500 mA / 2.50 W`) Compliance** | Requires `powersave` (`408 MHz`) for disk writes (`2.48 W` peak) | Disk writes at the limit (`2.47–2.53 W` peak); **Wi-Fi never fits** (`≥3.42 W` peak) | **Passes in all modes** for disk writes (`≤2.19 W` peak) & default Wi-Fi | **Passes in all modes with >25% margin** (`≤1.87 W` absolute max peak) |
+| **2021 Model 3 Glovebox USB 3.0 (`900 mA / 4.50 W`)** | **Passes** in default `conservative` (`2.81 W` write / `4.04 W` Wi-Fi peak) | **Passes** in `conservative` (`2.47 W` write / `3.77 W` Wi-Fi peak); **fails** on the image's default `ondemand` (`5.27 W` Wi-Fi peak) and at boot (`5.39 W` / `1.08 A` for under 1 s) | **Passes in all modes with >43% margin** (`≤2.55 W` absolute max peak) | **Passes in all modes with >58% margin** (`≤1.87 W` absolute max peak) |
+| **Operating SoC Temperature** | `58.3 °C – 69.4 °C` | `47.5 °C – 49.8 °C` (fan fitted, off below `55 °C`) | `37.6 °C – 40.8 °C` | `36.9 °C – 41.2 °C` |
+
+---
+
+## 8. Applying the Results: Web UI Power Profiles & Thermal Soft-Throttling
 
 The findings above are exposed in **Settings → Power & Thermal** (see [`go-backend.md`](go-backend.md#power--thermal-api)):
 
 - **Temperature logging** is on by default and plots the last 24 h of SoC temperature and CPU clock.
 - **Power profile** defaults to *System default* (no sysfs writes). Boards that are tight on USB budget (e.g. RK3566 on a USB 2.0 port) can select `powersave`, or `auto` to save power while recording and boost only while archiving.
-- **Dynamic thermal soft-throttling** is off by default. When enabled it steps the clock down at 68 °C and to the minimum at 75 °C (configurable), well before the hardware limits listed in section 6.
+- **Dynamic thermal soft-throttling** is off by default. When enabled it steps the clock down at 68 °C and to the minimum at 75 °C (configurable), well before the hardware limits listed in section 7.
